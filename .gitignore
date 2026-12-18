@@ -1,0 +1,59 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+.envrc
+**/local.settings.json
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Generated artefacts (regenerate with fixtures/generate_fixtures.py and templates/build_excel.py)
+fixtures/samples/
+*.xlsx
+*.png
+out/
+
+# Merchant memory contains reusable public outflow brands only. The builder
+# strips applicant-specific data, so the safe result is committed and deployed
+# from the same Git revision; confirmed agent-recognisable brands can be pruned.
+
+# Client material and notes that name people must not be committed. List
+# those paths in .git/info/exclude, which is never pushed.
+
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+!*.tfvars.*example
+*.tfplan
+.terraform.lock.hcl
+tfplan
+crash.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Generated OpenAPI specs (environment-specific)
+foundry/openapi-servicing-*.json
+!foundry/openapi-servicing.json
+
+# Scratch output from running the pipeline on real statements: PDFs, canonical
+# batches and classifications all carry applicant PII. Never commit.
+tmp/
+
+# Server state (batches, classifications, reports, learned merchant memory)
+# carries applicant data. Never commit.
+data/
