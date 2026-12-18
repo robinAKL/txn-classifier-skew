@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import random
+import shutil
 import sys
 from pathlib import Path
 
@@ -21,7 +22,7 @@ from torch.utils.tensorboard import SummaryWriter  # noqa: E402
 
 from classifier.categories import CATEGORIES, INDEX  # noqa: E402
 from classifier.common import load_config, load_split  # noqa: E402
-from classifier.model import TxnClassifier, batch  # noqa: E402
+from classifier.model import TxnClassifier, batch, optimisers  # noqa: E402
 from classifier.text import model_text  # noqa: E402
 
 
@@ -45,9 +46,11 @@ def train(name: str, config: dict) -> Path:
     val_y = [INDEX[r["category"]] for r in val_rows]
 
     model = TxnClassifier(config["buckets"], config["dim"], len(CATEGORIES), config["dropout"])
-    optimiser = torch.optim.Adam(model.parameters(), lr=config["lr"])
+    opts = optimisers(model, config["lr"])
     loss_fn = nn.CrossEntropyLoss()
-    writer = SummaryWriter(str(ROOT / "runs" / name))
+    log_dir = ROOT / "runs" / name
+    shutil.rmtree(log_dir, ignore_errors=True)  # a rerun replaces the old curves instead of stacking on them
+    writer = SummaryWriter(str(log_dir))
 
     order = list(range(len(train_x)))
     step = 0
@@ -59,9 +62,11 @@ def train(name: str, config: dict) -> Path:
             idx = order[start:start + config["batch_size"]]
             ids, offsets = batch([train_x[i] for i in idx], model.buckets)
             loss = loss_fn(model(ids, offsets), torch.tensor([train_y[i] for i in idx]))
-            optimiser.zero_grad()
+            for opt in opts:
+                opt.zero_grad()
             loss.backward()
-            optimiser.step()
+            for opt in opts:
+                opt.step()
             total += loss.item() * len(idx)
             writer.add_scalar("loss/train_batch", loss.item(), step)
             step += 1
@@ -80,6 +85,7 @@ def train(name: str, config: dict) -> Path:
             "buckets": config["buckets"],
             "dim": config["dim"],
             "dropout": config["dropout"],
+            "hparams": {k: config[k] for k in ("dim", "dropout", "epochs", "batch_size", "lr", "seed")},
         },
         path,
     )

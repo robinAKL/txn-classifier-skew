@@ -4,7 +4,9 @@ Usage:
     python classifier/evaluate.py                       # dev split, checkpoint from config
     python classifier/evaluate.py --checkpoint checkpoints/fixed.pt --split test
 
-Writes reports/metrics.json.
+Writes reports/<run>_<split>.json and logs the headline numbers to the run's
+TensorBoard log (runs/<run>), including the HParams table, so runs can be
+compared side by side. classifier/compare.py prints the same comparison.
 """
 
 from __future__ import annotations
@@ -116,6 +118,40 @@ def print_report(report: dict) -> None:
         print(f"       living expense: {m['living_expense']}")
 
 
+def headline(report: dict) -> dict[str, float]:
+    """The numbers worth comparing across runs, flat, one per source."""
+    out = {}
+    for source, m in report["sources"].items():
+        unseen = m["by_merchant_group"]["unseen"]
+        out[f"{source}/review_rate"] = m["review_rate"]
+        out[f"{source}/auto_accepted_accuracy"] = m["auto_accepted_accuracy"]
+        out[f"{source}/unseen_accuracy"] = unseen["accuracy"]
+        out[f"{source}/unseen_review_rate"] = unseen["review_rate"]
+        le = m["living_expense"]
+        if "error_pct" in le:
+            out[f"{source}/living_error_pct"] = le["error_pct"]
+        if "costly_auto_rows" in le:
+            out[f"{source}/costly_auto_rows"] = le["costly_auto_rows"]
+    return out
+
+
+def log_to_tensorboard(run: str, report: dict, checkpoint: str, config: dict) -> None:
+    import torch
+    from torch.utils.tensorboard import SummaryWriter
+
+    saved = torch.load(Path(ROOT, checkpoint), map_location="cpu")
+    hparams = {k: v for k, v in saved.get("hparams", {}).items() if isinstance(v, (int, float, str, bool))}
+    hparams["run"] = run
+    hparams["threshold"] = config["threshold"]
+    hparams["exclusion_threshold"] = str(config.get("exclusion_threshold"))
+    split = report["split"]
+    metrics = {f"{split}/{k}": v for k, v in headline(report).items()}
+    with SummaryWriter(str(ROOT / "runs" / run)) as writer:
+        for key, value in metrics.items():
+            writer.add_scalar(f"eval/{key}", value, 0)
+        writer.add_hparams(hparams, metrics, run_name=f"hparams_{split}")
+
+
 def main() -> None:
     config = load_config()
     parser = argparse.ArgumentParser(description=__doc__)
@@ -124,10 +160,12 @@ def main() -> None:
     args = parser.parse_args()
     report = evaluate(args.checkpoint, args.split, config)
     print_report(report)
-    out = ROOT / "reports" / "metrics.json"
+    run = Path(args.checkpoint).stem
+    out = ROOT / "reports" / f"{run}_{args.split}.json"
     out.parent.mkdir(exist_ok=True)
     out.write_text(json.dumps(report, indent=2), encoding="utf-8")
-    print(f"wrote {out.relative_to(ROOT)}")
+    log_to_tensorboard(run, report, args.checkpoint, config)
+    print(f"wrote {out.relative_to(ROOT)} and runs/{run} (TensorBoard: Scalars eval/*, HParams)")
 
 
 if __name__ == "__main__":
