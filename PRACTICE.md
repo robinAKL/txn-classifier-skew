@@ -29,8 +29,8 @@ cd D:\dawn-input\txn-classifier-skew
 | 工具 | 命令 | 看什么 |
 | --- | --- | --- |
 | 评估报告 | `.venv\Scripts\python classifier\evaluate.py --checkpoint checkpoints\<run>.pt` | 单次运行的详细结果，写入 `reports\<run>_dev.json` |
-| 对比表 | `.venv\Scripts\python classifier\compare.py` | 所有评估过的运行并排比较，没达到完成标准的格子加粗并标 x，写入 `reports\compare_dev.md` |
-| TensorBoard | `.venv\Scripts\tensorboard --logdir runs` | Scalars 页看训练曲线和 `eval/*`；**HParams 页**用表格和平行坐标图比较各次运行 |
+| 对比表和仪表盘 | `.venv\Scripts\python classifier\compare.py` | 所有评估过的运行并排比较，写入 `reports\compare_dev.md` 和 **`reports\dashboard.html`**（用浏览器打开：绿色达标、红色没达标） |
+| TensorBoard | `.venv\Scripts\tensorboard --logdir runs` | 训练曲线：`loss/train_epoch`、`accuracy/val_csv` |
 
 ## 练习步骤
 
@@ -119,7 +119,7 @@ cd D:\dawn-input\txn-classifier-skew
 .venv\Scripts\python classifier\compare.py --split test
 ```
 
-- 在 TensorBoard 的 HParams 页对比 base 和 fixed。
+- 打开 `reports\dashboard.html`，对比 base 和 fixed；在 TensorBoard 里对比两次训练的曲线。
 - 打开 `reports\compare_test.md`，对照完成标准逐项检查。
 - 用数字下结论。
 

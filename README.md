@@ -2,7 +2,7 @@
 
 **A practice repository for one ML debugging exercise. A transaction classifier pre-fills categories well for merchants it was trained on, but sends most new merchants to manual review and is sometimes confidently wrong about them. Find out why and fix it.**
 
-This repository is for rehearsal only. The assessor code is a copy of [kiwi-knowledge-bill-ocr](https://github.com/robinAKL/kiwi-knowledge-bill-ocr), a New Zealand bank-statement servicing assessor. The `classifier/` exercise is built on top of it. Step-by-step instructions are in [PRACTICE.md](PRACTICE.md).
+This repository is for rehearsal only. The assessor code is a copy of [kiwi-knowledge-bill-ocr](https://github.com/robinAKL/kiwi-knowledge-bill-ocr), a New Zealand bank-statement servicing assessor. The `classifier/` exercise is built on top of it. Step-by-step instructions are in [PRACTICE.md](PRACTICE.md); the data, the commands and how to read the results are in [操作指南.md](操作指南.md).
 
 ---
 
@@ -74,8 +74,8 @@ pip install tensorboard
 python classifier/data/generate.py           # synthetic train/val/dev/test
 python classifier/train.py --name base       # about 30 s on a CPU
 python classifier/evaluate.py                # dev split, writes reports/base_dev.json and logs to runs/base
-python classifier/compare.py                 # every evaluated run side by side against the done criteria
-tensorboard --logdir runs                    # http://localhost:6006 (Scalars, and HParams for run comparison)
+python classifier/compare.py                 # every evaluated run side by side; writes reports/dashboard.html
+tensorboard --logdir runs                    # http://localhost:6006 (training curves)
 ```
 
 ## Tests

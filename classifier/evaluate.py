@@ -4,9 +4,8 @@ Usage:
     python classifier/evaluate.py                       # dev split, checkpoint from config
     python classifier/evaluate.py --checkpoint checkpoints/fixed.pt --split test
 
-Writes reports/<run>_<split>.json and logs the headline numbers to the run's
-TensorBoard log (runs/<run>), including the HParams table, so runs can be
-compared side by side. classifier/compare.py prints the same comparison.
+Writes reports/<run>_<split>.json. classifier/compare.py puts every
+evaluated run side by side (a table and reports/dashboard.html).
 """
 
 from __future__ import annotations
@@ -76,7 +75,7 @@ def living_expense_impact(rows: list[dict], preds: list[dict], routes: list[str]
     Return at least {"true_monthly", "model_monthly", "error_pct",
     "costly_auto_rows"} (auto-accepted rows on the wrong side of the
     living-expense line) and the categories that carry most of the dollar
-    error. compare.py and TensorBoard show error_pct and costly_auto_rows.
+    error. compare.py shows error_pct and costly_auto_rows.
     """
     raise NotImplementedError("living_expense_impact is not written yet")
 
@@ -137,23 +136,6 @@ def headline(report: dict) -> dict[str, float]:
     return out
 
 
-def log_to_tensorboard(run: str, report: dict, checkpoint: str, config: dict) -> None:
-    import torch
-    from torch.utils.tensorboard import SummaryWriter
-
-    saved = torch.load(Path(ROOT, checkpoint), map_location="cpu")
-    hparams = {k: v for k, v in saved.get("hparams", {}).items() if isinstance(v, (int, float, str, bool))}
-    hparams["run"] = run
-    hparams["threshold"] = config["threshold"]
-    hparams["exclusion_threshold"] = str(config.get("exclusion_threshold"))
-    split = report["split"]
-    metrics = {f"{split}/{k}": v for k, v in headline(report).items()}
-    with SummaryWriter(str(ROOT / "runs" / run)) as writer:
-        for key, value in metrics.items():
-            writer.add_scalar(f"eval/{key}", value, 0)
-        writer.add_hparams(hparams, metrics, run_name=f"hparams_{split}")
-
-
 def main() -> None:
     config = load_config()
     parser = argparse.ArgumentParser(description=__doc__)
@@ -166,8 +148,7 @@ def main() -> None:
     out = ROOT / "reports" / f"{run}_{args.split}.json"
     out.parent.mkdir(exist_ok=True)
     out.write_text(json.dumps(report, indent=2), encoding="utf-8")
-    log_to_tensorboard(run, report, args.checkpoint, config)
-    print(f"wrote {out.relative_to(ROOT)} and runs/{run} (TensorBoard: Scalars eval/*, HParams)")
+    print(f"wrote {out.relative_to(ROOT)}; compare runs with classifier/compare.py")
 
 
 if __name__ == "__main__":
