@@ -1,0 +1,16 @@
+{
+  "threshold": 0.6,
+  "exclusion_threshold": null,
+  "max_review_rate": 0.3,
+  "max_living_error_pct": 3.0,
+  "min_auto_accepted_accuracy": 0.95,
+  "statement_months": 3.0,
+  "checkpoint": "checkpoints/base.pt",
+  "buckets": 262144,
+  "dim": 64,
+  "dropout": 0.2,
+  "epochs": 8,
+  "batch_size": 64,
+  "lr": 0.02,
+  "seed": 42
+}

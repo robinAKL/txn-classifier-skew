@@ -57,3 +57,10 @@ tmp/
 # Server state (batches, classifications, reports, learned merchant memory)
 # carries applicant data. Never commit.
 data/
+
+# Classifier exercise: keep the generator, regenerate the CSVs; training output stays local
+!classifier/data/
+classifier/data/*.csv
+runs/
+checkpoints/
+reports/
