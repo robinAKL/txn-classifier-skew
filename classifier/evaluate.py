@@ -73,8 +73,10 @@ def living_expense_impact(rows: list[dict], preds: list[dict], routes: list[str]
       rows routed 'auto', and the true category for rows routed 'review'
       (a person fixes those).
 
-    Return at least {"true_monthly", "model_monthly", "error_pct"} and the
-    categories that carry most of the dollar error.
+    Return at least {"true_monthly", "model_monthly", "error_pct",
+    "costly_auto_rows"} (auto-accepted rows on the wrong side of the
+    living-expense line) and the categories that carry most of the dollar
+    error. compare.py and TensorBoard show error_pct and costly_auto_rows.
     """
     raise NotImplementedError("living_expense_impact is not written yet")
 

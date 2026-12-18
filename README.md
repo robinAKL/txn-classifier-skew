@@ -16,13 +16,11 @@ The exercise does the following:
 
 1. Reproduce the problem on the dev set. The dev set holds the same transactions in both CSV and PDF wording, from seen and unseen merchants.
 2. Finish the evaluation so each error is measured by its dollar effect on the monthly living-expense figure, not by accuracy.
-3. Test the competing causes:
-   - a validation set that only holds seen merchants
-   - input mismatch between the CSV and PDF paths
-   - poor calibration on unseen merchants
-   - one confidence threshold for mistakes with very different dollar costs
-4. Choose a fix and give the trade-offs. Candidates include unifying the model input, word dropout, temperature scaling, a lower threshold, and cost-aware thresholds.
-5. Retrain briefly and compare runs in TensorBoard. Check the done criteria once on the test set, then add regression tests.
+3. Find out why validation did not warn, and build a validation that does: hold whole merchants out of training.
+4. Compare candidate training and architecture changes on that validation, at the same coverage, not only at one threshold. Candidates include unifying the model input, a cost-weighted loss, label smoothing, fewer epochs, an ensemble, and giving the model the payment amount as its own input channel.
+5. Retrain the chosen model, pick its operating threshold on dev, check the done criteria once on the test set, and add regression tests.
+
+A threshold change on its own is a baseline to beat, not a fix: no threshold makes the starting model meet the criteria.
 
 The test set's new merchants are different from the dev set's, so a fix tuned on dev is checked on merchants nobody tuned it for.
 
@@ -52,7 +50,7 @@ The exercise:
 
 | Path | What it is |
 |---|---|
-| `classifier/` | Text features, a small PyTorch model, and the train, predict and evaluate scripts |
+| `classifier/` | Text features, a small PyTorch model, and the train, predict, evaluate and compare scripts |
 | `classifier/data/generate.py` | Writes the synthetic labelled transactions (train, val, dev and test, in CSV and PDF wording) |
 | `config/classifier.json` | Review thresholds, done criteria and training settings |
 | `pipeline/test_classifier.py` | Classifier tests |
@@ -75,8 +73,9 @@ pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install tensorboard
 python classifier/data/generate.py           # synthetic train/val/dev/test
 python classifier/train.py --name base       # about 30 s on a CPU
-python classifier/evaluate.py                # dev split, writes reports/metrics.json
-tensorboard --logdir runs                    # http://localhost:6006
+python classifier/evaluate.py                # dev split, writes reports/base_dev.json and logs to runs/base
+python classifier/compare.py                 # every evaluated run side by side against the done criteria
+tensorboard --logdir runs                    # http://localhost:6006 (Scalars, and HParams for run comparison)
 ```
 
 ## Tests
