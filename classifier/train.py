@@ -1,6 +1,7 @@
 """Train the classifier on CSV-worded transactions.
 
-Writes a TensorBoard run to runs/<name> and the weights to checkpoints/<name>.pt.
+Records the run in MLflow (experiment 'train': settings, loss and validation
+accuracy per epoch) and writes the weights to checkpoints/<name>.pt.
 
 Usage:  python classifier/train.py --name base
 """
@@ -9,7 +10,6 @@ from __future__ import annotations
 
 import argparse
 import random
-import shutil
 import sys
 from pathlib import Path
 
@@ -18,12 +18,12 @@ sys.path.insert(0, str(ROOT))
 
 import torch  # noqa: E402
 from torch import nn  # noqa: E402
-from torch.utils.tensorboard import SummaryWriter  # noqa: E402
 
 from classifier.categories import CATEGORIES, INDEX  # noqa: E402
 from classifier.common import load_config, load_split  # noqa: E402
 from classifier.model import TxnClassifier, batch, optimisers  # noqa: E402
 from classifier.text import model_text  # noqa: E402
+from classifier.tracking import mlflow, use_experiment  # noqa: E402
 
 
 def accuracy(model: TxnClassifier, texts: list[str], labels: list[int]) -> float:
@@ -48,12 +48,12 @@ def train(name: str, config: dict) -> Path:
     model = TxnClassifier(config["buckets"], config["dim"], len(CATEGORIES), config["dropout"])
     opts = optimisers(model, config["lr"])
     loss_fn = nn.CrossEntropyLoss()
-    log_dir = ROOT / "runs" / name
-    shutil.rmtree(log_dir, ignore_errors=True)  # a rerun replaces the old curves instead of stacking on them
-    writer = SummaryWriter(str(log_dir))
+    hparams = {k: config[k] for k in ("dim", "dropout", "epochs", "batch_size", "lr", "seed")}
+    use_experiment("train")
+    mlflow.start_run(run_name=name)
+    mlflow.log_params({**hparams, "buckets": config["buckets"], "text": model_text.__name__, "train_rows": len(train_x)})
 
     order = list(range(len(train_x)))
-    step = 0
     for epoch in range(1, config["epochs"] + 1):
         model.train()
         random.shuffle(order)
@@ -68,13 +68,9 @@ def train(name: str, config: dict) -> Path:
             for opt in opts:
                 opt.step()
             total += loss.item() * len(idx)
-            writer.add_scalar("loss/train_batch", loss.item(), step)
-            step += 1
         val_acc = accuracy(model, val_x, val_y)
-        writer.add_scalar("loss/train_epoch", total / len(order), epoch)
-        writer.add_scalar("accuracy/val_csv", val_acc, epoch)
+        mlflow.log_metrics({"train_loss": total / len(order), "val_accuracy": val_acc}, step=epoch)
         print(f"epoch {epoch}: train loss {total / len(order):.4f}  val accuracy {val_acc:.3f}")
-    writer.close()
 
     path = ROOT / "checkpoints" / f"{name}.pt"
     path.parent.mkdir(exist_ok=True)
@@ -85,11 +81,15 @@ def train(name: str, config: dict) -> Path:
             "buckets": config["buckets"],
             "dim": config["dim"],
             "dropout": config["dropout"],
-            "hparams": {k: config[k] for k in ("dim", "dropout", "epochs", "batch_size", "lr", "seed")},
+            "hparams": hparams,
         },
         path,
     )
-    print(f"saved {path.relative_to(ROOT)}")
+    mlflow.set_tag("checkpoint", path.relative_to(ROOT).as_posix())
+    mlflow.pytorch.log_model(model, name="model", serialization_format="pickle", pip_requirements=["torch"])
+    # logged so the model can be registered from the MLflow UI
+    mlflow.end_run()
+    print(f"saved {path.relative_to(ROOT)}; run '{name}' recorded in MLflow (experiment 'train')")
     return path
 
 

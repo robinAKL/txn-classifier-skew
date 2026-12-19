@@ -42,11 +42,11 @@ The exercise:
 
 | Path | What it is |
 |---|---|
-| `classifier/` | Text features, a small PyTorch model, and the train, predict, evaluate and compare scripts |
+| `classifier/` | Text features, a small PyTorch model, and the train, predict and evaluate scripts; `tracking.py` records every run in MLflow |
 | `classifier/data/generate.py` | Writes the synthetic labelled transactions (train, val, dev and test, in CSV and PDF wording) |
 | `config/classifier.json` | Review thresholds, done criteria and training settings |
 | `pipeline/test_classifier.py` | Classifier tests |
-| `checkpoints/`, `runs/`, `reports/` | Trained models, TensorBoard logs and metrics (generated, not committed) |
+| `checkpoints/`, `reports/`, `mlflow.db`, `mlruns/` | Trained models, evaluation reports and the local MLflow store (generated, not committed) |
 
 ## Run locally
 
@@ -62,12 +62,11 @@ python assessor/server.py          # http://localhost:8080
 ```bash
 pip install -r requirements-dev.txt
 pip install torch --index-url https://download.pytorch.org/whl/cpu
-pip install tensorboard
+pip install mlflow
 python classifier/data/generate.py           # synthetic train/val/dev/test
-python classifier/train.py --name base       # a few seconds on a CPU
-python classifier/evaluate.py                # dev split, writes reports/base_dev.json
-python classifier/compare.py                 # every evaluated run side by side; writes reports/dashboard.html
-tensorboard --logdir runs                    # http://localhost:6006 (training curves)
+python classifier/train.py --name base       # a few seconds on a CPU; MLflow experiment 'train'
+python classifier/evaluate.py                # dev split; MLflow experiment 'evaluate' and reports/base_dev.json
+mlflow ui --backend-store-uri sqlite:///mlflow.db   # http://localhost:5000
 ```
 
 ## Tests

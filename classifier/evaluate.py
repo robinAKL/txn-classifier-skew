@@ -4,8 +4,9 @@ Usage:
     python classifier/evaluate.py                       # dev split, checkpoint from config
     python classifier/evaluate.py --checkpoint checkpoints/fixed.pt --split test
 
-Writes reports/<run>_<split>.json. classifier/compare.py puts every
-evaluated run side by side (a table and reports/dashboard.html).
+Records one MLflow run per evaluation (experiment 'evaluate'): the
+checkpoint, split and threshold as parameters, the headline numbers per
+wording as metrics, and the full report as reports/<run>_<split>.json.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ sys.path.insert(0, str(ROOT / "assessor"))
 
 from classifier.common import load_config, load_split  # noqa: E402
 from classifier.predict import load_model, predict, route  # noqa: E402
+from classifier.tracking import mlflow, use_experiment  # noqa: E402
 
 SOURCES = {"csv": "csv_description", "pdf": "pdf_description"}
 
@@ -75,7 +77,7 @@ def living_expense_impact(rows: list[dict], preds: list[dict], routes: list[str]
     Return at least {"true_monthly", "model_monthly", "error_pct",
     "costly_auto_rows"} (auto-accepted rows on the wrong side of the
     living-expense line) and the categories that carry most of the dollar
-    error. compare.py shows error_pct and costly_auto_rows.
+    error. Each run records error_pct and costly_auto_rows in MLflow.
     """
     raise NotImplementedError("living_expense_impact is not written yet")
 
@@ -120,14 +122,16 @@ def print_report(report: dict) -> None:
 
 
 def headline(report: dict) -> dict[str, float]:
-    """The numbers worth comparing across runs, flat, one per source."""
+    """The numbers worth comparing across runs, flat, one per wording."""
     out = {}
     for source, m in report["sources"].items():
-        unseen = m["by_merchant_group"]["unseen"]
+        seen, unseen = m["by_merchant_group"]["seen"], m["by_merchant_group"]["unseen"]
+        out[f"{source}/accuracy"] = m["accuracy"]
         out[f"{source}/review_rate"] = m["review_rate"]
         out[f"{source}/auto_accepted_accuracy"] = m["auto_accepted_accuracy"]
         out[f"{source}/unseen_accuracy"] = unseen["accuracy"]
         out[f"{source}/unseen_review_rate"] = unseen["review_rate"]
+        out[f"{source}/seen_review_rate"] = seen["review_rate"]
         le = m["living_expense"]
         if "error_pct" in le:
             out[f"{source}/living_error_pct"] = le["error_pct"]
@@ -148,7 +152,12 @@ def main() -> None:
     out = ROOT / "reports" / f"{run}_{args.split}.json"
     out.parent.mkdir(exist_ok=True)
     out.write_text(json.dumps(report, indent=2), encoding="utf-8")
-    print(f"wrote {out.relative_to(ROOT)}; compare runs with classifier/compare.py")
+    use_experiment("evaluate")
+    with mlflow.start_run(run_name=f"{run} {args.split} @{config['threshold']}"):
+        mlflow.log_params({"checkpoint": args.checkpoint, "split": args.split, "threshold": config["threshold"]})
+        mlflow.log_metrics(headline(report))
+        mlflow.log_artifact(str(out))
+    print(f"wrote {out.relative_to(ROOT)}; run recorded in MLflow (experiment 'evaluate')")
 
 
 if __name__ == "__main__":

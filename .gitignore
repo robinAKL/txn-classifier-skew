@@ -61,6 +61,7 @@ data/
 # Classifier exercise: keep the generator, regenerate the CSVs; training output stays local
 !classifier/data/
 classifier/data/*.csv
-runs/
 checkpoints/
 reports/
+mlflow.db
+mlruns/
