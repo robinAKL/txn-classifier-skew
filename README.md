@@ -2,7 +2,7 @@
 
 **A practice repository for one ML debugging exercise. A transaction classifier pre-fills categories well for merchants it was trained on, but sends most new merchants to manual review and is sometimes confidently wrong about them. Find out why and fix it.**
 
-This repository is for rehearsal only. The assessor code is a copy of [kiwi-knowledge-bill-ocr](https://github.com/robinAKL/kiwi-knowledge-bill-ocr), a New Zealand bank-statement servicing assessor. The `classifier/` exercise is built on top of it. Step-by-step instructions are in [PRACTICE.md](PRACTICE.md); the data, the commands and how to read the results are in [操作指南.md](操作指南.md).
+This repository is for rehearsal only. The assessor code is a copy of [kiwi-knowledge-bill-ocr](https://github.com/robinAKL/kiwi-knowledge-bill-ocr), a New Zealand bank-statement servicing assessor. The `classifier/` exercise is built on top of it.
 
 ---
 
@@ -12,17 +12,9 @@ On the assessor's review page a person picks a category for every merchant. A sm
 
 The classifier was trained on bank CSV exports. Its validation accuracy is 100%, yet on a held-out set it sends over 30% of PDF rows to review. Half of those rows come from merchants it has never seen, which is normal for a new applicant's statement. Some of its confident mistakes move the monthly living-expense figure the lender relies on.
 
-The exercise does the following:
+The task: find out why, fix it, and show the fix meets the done criteria below. The dev set holds the same transactions in both CSV and PDF wording, from seen and unseen merchants; the test set's unseen merchants are different from the dev set's. Use dev as often as needed and the test set once, at the end.
 
-1. Reproduce the problem on the dev set. The dev set holds the same transactions in both CSV and PDF wording, from seen and unseen merchants.
-2. Finish the evaluation so each error is measured by its dollar effect on the monthly living-expense figure, not by accuracy.
-3. Find out why validation did not warn, and build a validation that does: hold whole merchants out of training.
-4. Compare candidate training and architecture changes on that validation, at the same coverage, not only at one threshold. Candidates include unifying the model input, a cost-weighted loss, label smoothing, fewer epochs, an ensemble, and giving the model the payment amount as its own input channel.
-5. Retrain the chosen model, pick its operating threshold on dev, check the done criteria once on the test set, and add regression tests.
-
-A threshold change on its own is a baseline to beat, not a fix: no threshold makes the starting model meet the criteria.
-
-The test set's new merchants are different from the dev set's, so a fix tuned on dev is checked on merchants nobody tuned it for.
+`classifier/evaluate.py` does not yet measure the effect of errors on the monthly living-expense figure: `living_expense_impact()` is left to write.
 
 ### Done criteria (test set, CSV and PDF wording)
 
@@ -72,8 +64,8 @@ pip install -r requirements-dev.txt
 pip install torch --index-url https://download.pytorch.org/whl/cpu
 pip install tensorboard
 python classifier/data/generate.py           # synthetic train/val/dev/test
-python classifier/train.py --name base       # about 30 s on a CPU
-python classifier/evaluate.py                # dev split, writes reports/base_dev.json and logs to runs/base
+python classifier/train.py --name base       # a few seconds on a CPU
+python classifier/evaluate.py                # dev split, writes reports/base_dev.json
 python classifier/compare.py                 # every evaluated run side by side; writes reports/dashboard.html
 tensorboard --logdir runs                    # http://localhost:6006 (training curves)
 ```
